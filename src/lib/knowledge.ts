@@ -38,7 +38,22 @@ Typischer Fehler: Grenzen falsch aktualisieren (low/high) → Endlosschleife. In
   },
   {
     title: 'Datenstrukturen',
-    keywords: ['datenstruktur', 'hashmap', 'dictionary', 'array', 'arraylist', 'stack', 'queue', 'heap', 'baum', 'graph', 'set'],
+    keywords: [
+      'datenstruktur',
+      'hashmap',
+      'hash',
+      'hashing',
+      'streuwert',
+      'dictionary',
+      'array',
+      'arraylist',
+      'stack',
+      'queue',
+      'heap',
+      'baum',
+      'graph',
+      'set',
+    ],
     text: `Die wichtigsten Datenstrukturen und ihre Kosten im Mittel:
 • Array/ArrayList — Zugriff O(1), Einfügen am Ende amortisiert O(1), dazwischen O(n).
 • HashMap — Schlüssel→Wert in O(1), ungeordnet, braucht korrektes hashCode/equals.
@@ -114,7 +129,7 @@ Moderne Java-Versionen bringen Records, Sealed Classes und virtuelle Threads. F�
   },
   {
     title: 'Android-Grundlagen',
-    keywords: ['android', 'activity', 'lifecycle', 'viewmodel', 'jetpack', 'compose'],
+    keywords: ['android', 'activity', 'lifecycle', 'viewmodel', 'mvvm', 'mvi', 'jetpack', 'compose'],
     text: `Eine Android-App besteht aus Komponenten (Activity, Service, BroadcastReceiver, ContentProvider), die das System startet — nicht die App selbst.
 
 Activity-Lebenszyklus: onCreate → onStart → onResume → onPause → onStop → onDestroy. Zustand in onSaveInstanceState sichern, Ressourcen in onPause/onStop freigeben.
