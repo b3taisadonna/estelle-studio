@@ -5,6 +5,10 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
+import android.webkit.ConsoleMessage;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -52,6 +56,16 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xFF17181A);
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         web.setWebViewClient(new ShellClient());
+        // Konsolenmeldungen der Oberfläche landen in Logcat unter dem Tag „Estelle“,
+        // damit sich Fehler in der Hülle ohne Entwicklerwerkzeuge nachvollziehen lassen.
+        web.setWebChromeClient(
+                new WebChromeClient() {
+                    @Override
+                    public boolean onConsoleMessage(ConsoleMessage message) {
+                        Log.i("Estelle", message.messageLevel() + ": " + message.message());
+                        return true;
+                    }
+                });
 
         setContentView(web);
         if (state != null) {
@@ -88,6 +102,17 @@ public class MainActivity extends Activity {
         }
 
         @Override
+        public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+            // Fehlgeschlagene API-Aufrufe der Oberfläche mit URL protokollieren.
+            Log.w("Estelle", "HTTP " + errorResponse.getStatusCode() + " " + request.getUrl());
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            Log.w("Estelle", "Netzwerkfehler " + error.getErrorCode() + " " + request.getUrl() + " — " + error.getDescription());
+        }
+
+        @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
             if (uri != null && HOST.equals(uri.getHost())) return false;
@@ -103,6 +128,13 @@ public class MainActivity extends Activity {
     private WebResourceResponse assetResponse(String path) {
         String clean = path.startsWith("/") ? path.substring(1) : path;
         String asset = "www/" + clean;
+
+        // Die Oberfläche hat kein eigenes Icon — ohne Antwort würde der WebView
+        // bei jedem Start einen 404 für favicon.ico protokollieren.
+        if ("favicon.ico".equals(clean)) {
+            return new WebResourceResponse(
+                    "image/x-icon", "utf-8", 204, "No Content", headers(), new ByteArrayInputStream(new byte[0]));
+        }
 
         try {
             return respond(asset, 200, "OK");

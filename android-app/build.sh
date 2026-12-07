@@ -9,6 +9,8 @@
 #   ANDROID_SDK    SDK-Verzeichnis mit platforms/android-34 und build-tools/34.0.0
 #
 # Optional:
+#   WEB_BUILD      Standard 1; 0 überspringt den Web-Build und nutzt
+#                  vorhandene Dateien in android-app/assets/www
 #   VERSION_NAME   Standard 1.0.0
 #   VERSION_CODE   Standard 1
 #   KEYSTORE       eigener Schlüssel; sonst wird ein lokaler in build/ erzeugt
@@ -30,7 +32,10 @@ export PATH="$JAVA_BIN:$PATH"
 
 VERSION_NAME="${VERSION_NAME:-1.0.0}"
 VERSION_CODE="${VERSION_CODE:-1}"
-KEYSTORE="${KEYSTORE:-$OUT/estelle-local.keystore}"
+# Der Schlüssel liegt bewusst außerhalb von build/: sonst würde das Aufräumen
+# unten ihn löschen und jedes APK wäre mit einem neuen Zertifikat signiert —
+# Android lehnt Updates dann mit „signatures do not match“ ab.
+KEYSTORE="${KEYSTORE:-$APP/keystore/estelle-local.keystore}"
 KEYSTORE_PASS="${KEYSTORE_PASS:-estelle-local}"
 KEY_ALIAS="${KEY_ALIAS:-estelle}"
 APK="$OUT/estelle-studio-universal.apk"
@@ -40,11 +45,15 @@ for tool in "$PLATFORM/android.jar" "$BUILD_TOOLS/aapt2" "$BUILD_TOOLS/d8" "$BUI
 done
 
 rm -rf "$OUT"
-mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$APP/assets"
+mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$APP/assets" "$(dirname "$KEYSTORE")"
 
 echo "== 1/6 Web-App bauen (relative Pfade für das APK) =="
 cd "$ROOT"
-npx vite build --base=./ --outDir "$APP/assets/www" --emptyOutDir --logLevel warn
+if [ "${WEB_BUILD:-1}" = "0" ]; then
+  echo "   übersprungen (WEB_BUILD=0) — vorhandene Dateien in android-app/assets/www bleiben"
+else
+  npx vite build --base=./ --outDir "$APP/assets/www" --emptyOutDir --logLevel warn
+fi
 
 echo "== 2/6 Ressourcen kompilieren und verlinken =="
 "$BUILD_TOOLS/aapt2" compile --dir "$APP/res" -o "$OUT/res.zip"
