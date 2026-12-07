@@ -23,6 +23,11 @@ pnpm-debug.log*
 .cache/
 coverage/
 
+# Lokale Artefakte: Screenshots der Prüfungen und das Quell-ZIP für den Upload
+# (das APK selbst bleibt versioniert, damit es direkt aus dem Repo ladbar ist)
+shots/
+release/*.zip
+
 # Editor und Betriebssystem
 .DS_Store
 Thumbs.db
