@@ -6,9 +6,27 @@ type Props = {
   repo: RepoInfo;
   commits: CommitInfo[];
   loading: boolean;
+  branches: string[];
+  branchesLoading: boolean;
+  switching: boolean;
+  error: string | null;
+  onBranch: (branch: string) => void;
+  onRefreshBranches: () => void;
 };
 
-export function GitPanel({ repo, commits, loading }: Props) {
+export function GitPanel({
+  repo,
+  commits,
+  loading,
+  branches,
+  branchesLoading,
+  switching,
+  error,
+  onBranch,
+  onRefreshBranches,
+}: Props) {
+  const options = branches.length > 0 ? branches : [repo.defaultBranch];
+
   return (
     <div className="panel git-panel">
       <div className="panel-head">
@@ -24,6 +42,36 @@ export function GitPanel({ repo, commits, loading }: Props) {
           {repo.license && <span>{repo.license}</span>}
         </div>
       </div>
+
+      <div className="branch-row">
+        <Icon name="git" size={13} />
+        <select
+          className="branch-select"
+          aria-label="Branch auswählen"
+          title="Branch auswählen"
+          value={repo.defaultBranch}
+          onChange={(event) => onBranch(event.target.value)}
+          disabled={switching || branchesLoading}
+        >
+          {options.map((branch) => (
+            <option key={branch} value={branch}>
+              {branch}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className={`icon-btn small${branchesLoading ? ' spinning' : ''}`}
+          onClick={onRefreshBranches}
+          disabled={branchesLoading || switching}
+          title="Branches neu laden"
+        >
+          <Icon name="sync" size={13} />
+        </button>
+      </div>
+
+      {error && <p className="branch-error">{error}</p>}
+      {switching && <p className="empty-hint">Branch wird gewechselt …</p>}
 
       <div className="panel-subhead">
         <span>Letzte Commits</span>

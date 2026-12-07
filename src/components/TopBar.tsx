@@ -101,10 +101,13 @@ export function TopBar({
       id: 'tools',
       label: 'Werkzeuge',
       items: [
+        { label: 'Assistent', hint: 'Prozessbegleiter', action: () => onTool('assistant') },
         { label: 'SDK-Manager', action: () => onTool('sdk') },
         { label: 'Device-Manager', action: () => onTool('device') },
         { label: 'Profiler', action: () => onTool('profiler') },
         { label: 'APK-Analyzer', action: () => onTool('apk') },
+        { label: 'Erweiterungen', hint: 'Marktplatz', action: () => onTool('extensions') },
+        { label: 'Connectoren', hint: 'Dienste verbinden', action: () => onTool('connectors') },
         { separator: true, label: '' },
         { label: 'Terminal', action: () => onBottom('terminal') },
       ],

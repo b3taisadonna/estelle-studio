@@ -141,6 +141,9 @@ export type ToolId =
   | 'device'
   | 'profiler'
   | 'apk'
+  | 'extensions'
+  | 'connectors'
+  | 'assistant'
   | 'settings';
 
 export type BottomTab = 'build' | 'logcat' | 'terminal';

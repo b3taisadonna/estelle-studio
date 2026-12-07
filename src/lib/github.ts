@@ -175,8 +175,16 @@ export async function fetchReleases(repo: RepoInfo): Promise<ReleaseInfo[]> {
   });
 }
 
-export async function fetchCommits(repo: RepoInfo): Promise<CommitInfo[]> {
-  const data = await api<ApiCommit[]>(`/repos/${repo.owner}/${repo.name}/commits?per_page=12`);
+export async function fetchBranches(repo: RepoInfo): Promise<string[]> {
+  const data = await api<{ name: string }[]>(`/repos/${repo.owner}/${repo.name}/branches?per_page=100`);
+  const names = data.map((branch) => branch.name);
+  // Aktueller Branch zuerst, danach die restlichen Namen ohne Duplikate.
+  return [...new Set([repo.defaultBranch, ...names])];
+}
+
+export async function fetchCommits(repo: RepoInfo, branch?: string): Promise<CommitInfo[]> {
+  const ref = branch ? `&sha=${encodeURIComponent(branch)}` : '';
+  const data = await api<ApiCommit[]>(`/repos/${repo.owner}/${repo.name}/commits?per_page=12${ref}`);
   return data.map((commit) => ({
     sha: commit.sha,
     message: commit.commit.message.split('\n')[0] ?? '',

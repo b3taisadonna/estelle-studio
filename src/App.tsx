@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityBar } from './components/ActivityBar';
 import { ApkPanel } from './components/ApkPanel';
+import { AssistantPanel } from './components/AssistantPanel';
 import { BuildPanel } from './components/BuildPanel';
+import { ConnectorsPanel } from './components/ConnectorsPanel';
 import { DevicePanel } from './components/DevicePanel';
+import { ExtensionsPanel } from './components/ExtensionsPanel';
 import { EditorPane } from './components/EditorPane';
 import { GitPanel } from './components/GitPanel';
 import { Icon } from './components/Icon';
@@ -19,8 +22,28 @@ import { ImportScreen, Welcome, type ImportStage } from './components/Welcome';
 import { flattenFiles, pickKeyFiles, analyzeRepo } from './lib/android';
 import { buildLogText, buildPlan, makeArtifact, toneFor } from './lib/build';
 import { clock, downloadText, sleep } from './lib/format';
-import { fetchCommits, fetchRaw, fetchReleases, fetchRepo, fetchTree, GithubError, parseRepoInput } from './lib/github';
-import { clearEdits, editedPaths, getEdit, getRecent, pushRecent, setEdit } from './lib/storage';
+import {
+  fetchBranches,
+  fetchCommits,
+  fetchRaw,
+  fetchReleases,
+  fetchRepo,
+  fetchTree,
+  GithubError,
+  parseRepoInput,
+} from './lib/github';
+import { clearEdits, editedPaths, getEdit, getRecent, getToken, pushRecent, setEdit } from './lib/storage';
+import {
+  assistantBranchSwitched,
+  assistantBuildDone,
+  assistantDeviceReady,
+  assistantReply,
+  assistantWelcome,
+  type AssistantActionId,
+  type AssistantContext,
+  type AssistantMessage,
+  type AssistantReply,
+} from './lib/assistant';
 import { buildTree } from './lib/tree';
 import type {
   AndroidProject,
@@ -59,7 +82,7 @@ function emptyBuild(): BuildState {
   return { status: 'idle', lines: [], progress: 0, artifact: null, startedAt: null, durationMs: 0 };
 }
 
-const WIDE_TOOLS: ToolId[] = ['sdk', 'device', 'profiler', 'apk', 'settings'];
+const WIDE_TOOLS: ToolId[] = ['sdk', 'device', 'profiler', 'apk', 'extensions', 'connectors', 'settings', 'assistant'];
 const SIDE_TOOLS: ToolId[] = ['project', 'search', 'git'];
 
 function deviceScript(project: AndroidProject): { level: LogLevel; tag: string; message: string }[] {
@@ -102,6 +125,11 @@ export default function App() {
   const [commits, setCommits] = useState<CommitInfo[]>([]);
   const [releases, setReleases] = useState<ReleaseInfo[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [branches, setBranches] = useState<string[]>([]);
+  const [branchesLoading, setBranchesLoading] = useState(false);
+  const [branchSwitching, setBranchSwitching] = useState(false);
+  const [branchError, setBranchError] = useState<string | null>(null);
+  const [chat, setChat] = useState<AssistantMessage[]>([]);
 
   const [tool, setTool] = useState<ToolId>('project');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -118,7 +146,14 @@ export default function App() {
   const originalsRef = useRef(new Map<string, string>());
   const buildToken = useRef(0);
   const importToken = useRef(0);
+  const branchListToken = useRef(0);
+  const switchToken = useRef(0);
+  const fileToken = useRef(0);
+  const branchRepoRef = useRef<string | null>(null);
   const logId = useRef(1);
+  const chatId = useRef(1);
+  const assistantBuiltAt = useRef<string | null>(null);
+  const assistantDevice = useRef<DeviceState>('off');
 
   useEffect(() => {
     contentsRef.current = contents;
@@ -135,6 +170,10 @@ export default function App() {
     setStages(stageList(index));
   }, []);
 
+  const addBotMessage = useCallback((reply: AssistantReply) => {
+    setChat((prev) => [...prev.slice(-80), { id: chatId.current++, from: 'bot', ...reply }]);
+  }, []);
+
   const openFile = useCallback(
     async (path: string) => {
       setTabs((prev) => (prev.includes(path) ? prev : [...prev, path].slice(-9)));
@@ -144,9 +183,13 @@ export default function App() {
       if (contentsRef.current.has(path)) return;
       const currentRepo = repo;
       if (!currentRepo) return;
+      const token = fileToken.current;
       setFileLoading(true);
       try {
         const raw = await fetchRaw(currentRepo, path);
+        // Läuft während eines Branch-Wechsels oder Imports noch eine Anfrage,
+        // gehört ihre Antwort nicht mehr zum aktuellen Projekt.
+        if (token !== fileToken.current) return;
         if (!originalsRef.current.has(path)) originalsRef.current.set(path, raw);
         const edited = getEdit(currentRepo.fullName, path);
         setContents((prev) => new Map(prev).set(path, edited ?? raw));
@@ -165,6 +208,8 @@ export default function App() {
       setImportError(null);
       setStages(stageList(0));
       setPhase('loading');
+      fileToken.current += 1;
+      setChat([]);
 
       const ref = parseRepoInput(input);
       if (!ref) {
@@ -216,6 +261,9 @@ export default function App() {
         if (token !== importToken.current) return;
         setReleases(releaseResult.status === 'fulfilled' ? releaseResult.value : []);
         setCommits(commitResult.status === 'fulfilled' ? commitResult.value : []);
+        setBranches([]);
+        setBranchError(null);
+        branchRepoRef.current = null;
 
         originalsRef.current = new Map(loaded);
         setRepo(info);
@@ -235,6 +283,9 @@ export default function App() {
         pushRecent(info.fullName);
         setRecent(getRecent());
         setPhase('ready');
+        setChat([
+          { id: chatId.current++, from: 'bot', ...assistantWelcome(info, analyzed, editedPaths(info.fullName).length) },
+        ]);
         if (!analyzed.isAndroid) {
           pushLog('W', 'Estelle', 'Kein Android-App-Modul erkannt — Dateien sind trotzdem durchsuchbar.');
         }
@@ -287,6 +338,109 @@ export default function App() {
       setSyncing(false);
     }
   }, [pushLog, repo]);
+
+  const loadBranches = useCallback(
+    async (force = false) => {
+      if (!repo) return;
+      if (!force && branchRepoRef.current === repo.fullName) return;
+      const token = ++branchListToken.current;
+      setBranchesLoading(true);
+      setBranchError(null);
+      try {
+        const list = await fetchBranches(repo);
+        if (token !== branchListToken.current) return;
+        setBranches(list);
+        branchRepoRef.current = repo.fullName;
+      } catch (error) {
+        if (token !== branchListToken.current) return;
+        setBranchError(error instanceof GithubError ? error.message : 'Branches konnten nicht geladen werden.');
+      } finally {
+        if (token === branchListToken.current) setBranchesLoading(false);
+      }
+    },
+    [repo],
+  );
+
+  const switchBranch = useCallback(
+    async (branch: string) => {
+      if (!repo || branch === repo.defaultBranch) return;
+      if (dirty.size > 0) {
+        const confirmed = window.confirm(
+          `${dirty.size} lokale ${dirty.size === 1 ? 'Änderung wird' : 'Änderungen werden'} beim Branch-Wechsel verworfen.\n\nZu „${branch}“ wechseln?`,
+        );
+        if (!confirmed) return;
+      }
+
+      const token = ++switchToken.current;
+      const previous = repo.defaultBranch;
+      setBranchSwitching(true);
+      setBranchError(null);
+      buildToken.current += 1;
+      fileToken.current += 1;
+
+      try {
+        const info = { ...repo, defaultBranch: branch };
+        const treeRes = await fetchTree(info, branch);
+        if (token !== switchToken.current) return;
+        const paths = treeRes.entries.filter((entry) => entry.type === 'blob').map((entry) => entry.path);
+        const loaded = new Map<string, string>();
+        await Promise.all(
+          pickKeyFiles(paths).map(async (path) => {
+            try {
+              loaded.set(path, await fetchRaw(info, path, branch));
+            } catch {
+              /* Eine fehlende Datei darf den Wechsel nicht verhindern. */
+            }
+          }),
+        );
+        if (token !== switchToken.current) return;
+
+        const analyzed = analyzeRepo(info, treeRes.entries, loaded);
+        const entry = analyzed.entryFile;
+        if (entry && !loaded.has(entry)) {
+          try {
+            loaded.set(entry, await fetchRaw(info, entry, branch));
+          } catch {
+            /* Editor öffnet dann die Projektübersicht. */
+          }
+        }
+        if (token !== switchToken.current) return;
+
+        let nextCommits: CommitInfo[] = [];
+        try {
+          nextCommits = await fetchCommits(info, branch);
+        } catch {
+          /* Commits sind optional — der Wechsel gilt trotzdem. */
+        }
+        if (token !== switchToken.current) return;
+
+        if (dirty.size > 0) clearEdits(repo.fullName);
+        originalsRef.current = new Map(loaded);
+        setRepo(info);
+        setProject(analyzed);
+        setEntries(treeRes.entries);
+        setTruncated(treeRes.truncated);
+        setContents(loaded);
+        setTabs(entry ? [entry] : []);
+        setActiveFile(entry);
+        setDirty(new Set());
+        setFileError(null);
+        setCommits(nextCommits);
+        setBuild(emptyBuild());
+        setCursor({ line: 1, col: 1 });
+        pushLog('I', 'Git', `Branch gewechselt: ${previous} → ${branch} (${paths.length} Dateien)`);
+        addBotMessage(assistantBranchSwitched(branch, paths.length, analyzed));
+      } catch (error) {
+        if (token !== switchToken.current) return;
+        const message = error instanceof GithubError ? error.message : 'Branch-Wechsel fehlgeschlagen.';
+        setBranchError(message);
+        pushLog('E', 'Git', message);
+      } finally {
+        if (token === switchToken.current) setBranchSwitching(false);
+      }
+    },
+    [addBotMessage, dirty, pushLog, repo],
+  );
 
   const startBuild = useCallback(
     async (variant: 'debug' | 'release', focus = true) => {
@@ -383,6 +537,7 @@ export default function App() {
 
   const closeProject = useCallback(() => {
     buildToken.current += 1;
+    fileToken.current += 1;
     setPhase('welcome');
     setRepo(null);
     setProject(null);
@@ -397,6 +552,13 @@ export default function App() {
     setTool('project');
     setReleases([]);
     setCommits([]);
+    setBranches([]);
+    setBranchError(null);
+    setBranchesLoading(false);
+    branchRepoRef.current = null;
+    setChat([]);
+    assistantBuiltAt.current = null;
+    assistantDevice.current = 'off';
   }, []);
 
   const handleChange = useCallback(
@@ -460,6 +622,8 @@ export default function App() {
   const selectTool = useCallback((next: ToolId) => {
     setTool(next);
     setSidebarOpen(SIDE_TOOLS.includes(next));
+    // Der Assistent braucht auf dem Handy die volle Höhe für Verlauf und Eingabe.
+    if (next === 'assistant' && window.innerWidth <= 900) setBottomOpen(false);
   }, []);
 
   const openBottom = useCallback((tab: BottomTab) => {
@@ -467,6 +631,90 @@ export default function App() {
     setBottomOpen(true);
     if (window.innerWidth <= 900) setSidebarOpen(false);
   }, []);
+
+  const assistantContext = useCallback((): AssistantContext | null => {
+    if (!repo || !project) return null;
+    return {
+      repo,
+      project,
+      build,
+      device,
+      dirtyCount: dirty.size,
+      hasToken: Boolean(getToken()),
+      errorCount: logs.filter((line) => line.level === 'E').length,
+    };
+  }, [build, device, dirty.size, logs, project, repo]);
+
+  const sendAssistant = useCallback(
+    (input: string) => {
+      const text = input.trim();
+      if (!text) return;
+      const context = assistantContext();
+      if (!context) return;
+      setChat((prev) => [...prev.slice(-80), { id: chatId.current++, from: 'user', text }]);
+      const reply = assistantReply(text, context);
+      window.setTimeout(() => addBotMessage(reply), 380);
+    },
+    [addBotMessage, assistantContext],
+  );
+
+  const runAssistantAction = useCallback(
+    (id: AssistantActionId) => {
+      switch (id) {
+        case 'build':
+          void startBuild('debug');
+          break;
+        case 'run':
+          void startRun();
+          break;
+        case 'logcat':
+          openBottom('logcat');
+          break;
+        case 'device':
+        case 'apk':
+        case 'sdk':
+        case 'git':
+        case 'settings':
+        case 'search':
+        case 'project':
+        case 'profiler':
+          selectTool(id);
+          break;
+      }
+    },
+    [openBottom, selectTool, startBuild, startRun],
+  );
+
+  useEffect(() => {
+    const context = assistantContext();
+    if (!context || build.status !== 'success' || !build.artifact) return;
+    if (assistantBuiltAt.current === build.artifact.builtAt) return;
+    assistantBuiltAt.current = build.artifact.builtAt;
+    addBotMessage(assistantBuildDone(context));
+  }, [addBotMessage, assistantContext, build.artifact, build.status]);
+
+  useEffect(() => {
+    if (device === 'running' && assistantDevice.current !== 'running') {
+      const context = assistantContext();
+      if (context) addBotMessage(assistantDeviceReady());
+    }
+    assistantDevice.current = device;
+  }, [addBotMessage, assistantContext, device]);
+
+  useEffect(() => {
+    if (phase === 'ready' && repo && tool === 'git') void loadBranches();
+  }, [phase, repo, tool, loadBranches]);
+
+  useEffect(() => {
+    if (tool !== 'assistant') return;
+    // Auch nach Drehen/Resize: der Chat braucht auf dem Handy die volle Höhe.
+    const fit = () => {
+      if (window.innerWidth <= 900) setBottomOpen(false);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [tool]);
 
   useEffect(() => {
     if (device !== 'running' || !logsRunning || !project) return;
@@ -551,13 +799,25 @@ export default function App() {
               />
             )}
             {tool === 'search' && <SearchPanel files={flatFiles} loaded={contents} onOpen={(path) => void openFile(path)} />}
-            {tool === 'git' && <GitPanel repo={repo} commits={commits} loading={false} />}
+            {tool === 'git' && (
+              <GitPanel
+                repo={repo}
+                commits={commits}
+                loading={branchSwitching}
+                branches={branches}
+                branchesLoading={branchesLoading}
+                switching={branchSwitching}
+                error={branchError}
+                onBranch={(branch) => void switchBranch(branch)}
+                onRefreshBranches={() => void loadBranches(true)}
+              />
+            )}
           </aside>
         )}
 
         <main className="main">
           {wide ? (
-            <div className="tool-host">
+            <div className={`tool-host${tool === 'assistant' ? ' is-assistant' : ''}`}>
               {tool === 'sdk' && <SdkPanel project={project} />}
               {tool === 'device' && (
                 <DevicePanel
@@ -579,6 +839,16 @@ export default function App() {
                   onBuild={() => void startBuild('debug')}
                   onInstall={() => void installApk()}
                   onOpenDevice={() => selectTool('device')}
+                />
+              )}
+              {tool === 'extensions' && <ExtensionsPanel />}
+              {tool === 'connectors' && <ConnectorsPanel repo={repo} />}
+              {tool === 'assistant' && (
+                <AssistantPanel
+                  messages={chat}
+                  onSend={sendAssistant}
+                  onAction={runAssistantAction}
+                  onClear={() => setChat([])}
                 />
               )}
               {tool === 'settings' && (
@@ -663,7 +933,7 @@ export default function App() {
             </section>
           )}
 
-          {!bottomOpen && (
+          {!bottomOpen && tool !== 'assistant' && (
             <button type="button" className="bottom-reopen" onClick={() => setBottomOpen(true)} title="Werkzeugfenster öffnen">
               <Icon name="build" size={13} />
               <span>Build · Logcat · Terminal</span>

@@ -843,6 +843,43 @@ code,
   margin-top: 4px;
 }
 
+.branch-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--muted);
+}
+
+.branch-select {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 11.5px;
+  font-family: inherit;
+}
+
+.branch-select:hover:not(:disabled) {
+  border-color: #3b3f46;
+}
+
+.branch-select:disabled {
+  opacity: 0.6;
+}
+
+.branch-error {
+  margin: 0;
+  padding: 7px 14px 0;
+  color: #f2a5a5;
+  font-size: 11px;
+}
+
 .panel-subhead {
   display: flex;
   align-items: center;
@@ -3894,9 +3931,164 @@ code,
   margin-top: 18px;
 }
 
+/* ---------- Assistent ---------- */
+
+.tool-host.is-assistant {
+  display: flex;
+  overflow: hidden;
+}
+
+.assistant-surface {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 20px 22px 16px;
+}
+
+.assistant-head {
+  margin-bottom: 12px;
+}
+
+.assistant-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.assistant-head .icon-btn {
+  margin-left: auto;
+}
+
+.assistant-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 2px 12px;
+}
+
+.msg {
+  display: flex;
+  gap: 8px;
+  max-width: 92%;
+}
+
+.msg.user {
+  margin-left: auto;
+  flex-direction: row-reverse;
+}
+
+.msg-avatar {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: #9dc2ff;
+  margin-top: 2px;
+}
+
+.msg-bubble {
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.msg-bubble p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.msg.user .msg-bubble {
+  background: rgba(76, 141, 255, 0.14);
+  border-color: rgba(76, 141, 255, 0.3);
+  color: var(--text);
+}
+
+.msg.ok .msg-bubble {
+  border-color: rgba(79, 192, 138, 0.35);
+}
+
+.msg.warn .msg-bubble {
+  border-color: rgba(227, 171, 74, 0.4);
+}
+
+.msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.assistant-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 2px;
+}
+
+.assistant-chip {
+  height: 25px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.assistant-chip:hover {
+  color: var(--text);
+  border-color: rgba(76, 141, 255, 0.4);
+}
+
+.assistant-input {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.assistant-input input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+}
+
+.assistant-input input:focus {
+  border-color: rgba(76, 141, 255, 0.5);
+}
+
+.assistant-input .btn {
+  height: 34px;
+}
+
 /* ---------- Mobile ---------- */
 
 @media (max-width: 900px) {
+  :root {
+    /* Höhe der unteren Werkzeugleiste; wird auf schmalen Handys erhöht. */
+    --nav-h: 58px;
+  }
+
   body {
     font-size: 13px;
   }
@@ -3944,7 +4136,7 @@ code,
   }
 
   .ide {
-    padding-bottom: calc(58px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
   }
 
   .activitybar {
@@ -3953,7 +4145,7 @@ code,
     right: 0;
     bottom: 0;
     width: auto;
-    height: calc(58px + env(safe-area-inset-bottom));
+    height: calc(var(--nav-h) + env(safe-area-inset-bottom));
     flex-direction: row;
     align-items: flex-start;
     justify-content: flex-start;
@@ -4005,7 +4197,7 @@ code,
   .sidebar {
     position: fixed;
     top: 50px;
-    bottom: calc(58px + env(safe-area-inset-bottom));
+    bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
     left: 0;
     width: min(90vw, 372px);
     z-index: 55;
@@ -4027,7 +4219,7 @@ code,
     position: fixed;
     left: 0;
     right: 0;
-    bottom: calc(58px + env(safe-area-inset-bottom));
+    bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
     height: 47dvh;
     z-index: 50;
     border-top: 1px solid #3a3e45;
@@ -4041,6 +4233,10 @@ code,
 
   .tool-surface {
     padding: 16px 14px 30px;
+  }
+
+  .assistant-surface {
+    padding: 14px 12px 10px;
   }
 
   .surface-head h2 {
@@ -4311,8 +4507,524 @@ code,
   }
 }
 
+/* Schmale Handys: Werkzeugleiste in zwei Reihen, damit alle elf Werkzeuge
+   ohne seitliches Wischen sichtbar sind. */
+@media (max-width: 700px) {
+  :root {
+    --nav-h: 102px;
+  }
+
+  .activitybar {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    align-items: stretch;
+    column-gap: 1px;
+    row-gap: 1px;
+    padding: 4px 4px env(safe-area-inset-bottom);
+    overflow: hidden;
+  }
+
+  .activity-group {
+    display: contents;
+  }
+
+  .activity-group.bottom {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: 1px;
+  }
+
+  .activity-item {
+    width: auto;
+    height: auto;
+    min-width: 0;
+    padding: 0 2px;
+  }
+
+  .activity-item.active::before {
+    left: 8px;
+    right: 8px;
+  }
+}
+
 @media (min-width: 901px) {
   .sidebar {
     display: flex;
+  }
+}
+
+/* ---------- Erweiterungen ---------- */
+
+.ext-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.ext-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 240px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #161719;
+  color: var(--muted);
+}
+
+.ext-search:focus-within {
+  border-color: rgba(76, 141, 255, 0.5);
+}
+
+.ext-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.ext-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #1d1f23;
+}
+
+.ext-tab {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.ext-tab:hover {
+  color: var(--text);
+}
+
+.ext-tab.active {
+  background: var(--accent-soft);
+  color: #9dc2ff;
+}
+
+.ext-cats {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.ext-cat {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #1d1f23;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.ext-cat:hover {
+  color: var(--text);
+}
+
+.ext-cat.active {
+  color: #9dc2ff;
+  border-color: rgba(76, 141, 255, 0.45);
+  background: var(--accent-soft);
+}
+
+.ext-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #1d1f23;
+}
+
+.ext-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.ext-row:last-child {
+  border-bottom: none;
+}
+
+.ext-row.paused {
+  background: rgba(255, 255, 255, 0.012);
+}
+
+.ext-mark {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #24262b;
+  color: #9dc2ff;
+}
+
+.ext-row.installed .ext-mark {
+  border-color: rgba(76, 141, 255, 0.32);
+  background: var(--accent-soft);
+}
+
+.ext-row.paused .ext-mark,
+.ext-row.paused .ext-title strong {
+  opacity: 0.55;
+}
+
+.ext-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ext-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+
+.ext-version {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.ext-main p {
+  margin: 3px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.ext-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: #7d848e;
+}
+
+.ext-publisher {
+  color: var(--text-2);
+}
+
+.ext-rating {
+  color: #d7b45a;
+}
+
+.ext-main .install-track {
+  margin-top: 16px;
+}
+
+.ext-side {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.ext-side .sdk-btn {
+  min-width: 92px;
+}
+
+.ext-side .mini-btn {
+  min-width: 92px;
+  justify-content: center;
+}
+
+.ext-empty {
+  margin: 0;
+  padding: 22px 16px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.ext-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 14px 0 0;
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.ext-note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--warn);
+}
+
+/* ---------- Connectoren ---------- */
+
+.conn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.conn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #1d1f23;
+}
+
+.conn-card.connected {
+  border-color: rgba(76, 141, 255, 0.3);
+}
+
+.conn-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.conn-mark {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #24262b;
+  color: #9dc2ff;
+}
+
+.conn-card.connected .conn-mark {
+  border-color: rgba(76, 141, 255, 0.32);
+  background: var(--accent-soft);
+}
+
+.conn-title {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.conn-title strong {
+  font-size: 12.5px;
+}
+
+.conn-title span {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.conn-state {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.conn-state.on {
+  color: #7ed3a2;
+  border-color: rgba(80, 190, 120, 0.35);
+}
+
+.conn-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #5a6069;
+}
+
+.conn-dot.on {
+  background: var(--ok);
+}
+
+.conn-desc {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.conn-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.conn-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.conn-field > span:first-child {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.conn-field input {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: #161719;
+  color: var(--text);
+  outline: none;
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.conn-field input:focus {
+  border-color: rgba(76, 141, 255, 0.5);
+}
+
+.conn-hint {
+  font-size: 10px;
+  color: #7d848e;
+  line-height: 1.45;
+}
+
+.conn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #9dc2ff;
+  font-size: 10.5px;
+}
+
+.conn-link:hover {
+  text-decoration: underline;
+}
+
+.conn-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.conn-actions .mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.conn-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 2px 0 0;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: #9dc2ff;
+}
+
+.conn-msg svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.conn-msg.err {
+  color: var(--err);
+}
+
+.conn-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #161719;
+  border: 1px solid var(--line-soft);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.conn-facts .mono {
+  color: var(--text-2);
+}
+
+.conn-scope {
+  margin: 2px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: 10px;
+  line-height: 1.55;
+  color: #7d848e;
+}
+
+/* Schmale Handys: 14 Werkzeuge in zwei Reihen zu sieben Spalten. */
+@media (max-width: 700px) {
+  .activitybar {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .activity-group.bottom {
+    display: contents;
+    grid-column: auto;
+    grid-template-columns: none;
+  }
+
+  .ext-row {
+    flex-wrap: wrap;
+  }
+
+  .ext-main {
+    flex: 1 1 calc(100% - 46px);
+  }
+
+  .ext-side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    width: 100%;
+    padding-left: 46px;
+  }
+
+  .ext-side .sdk-btn,
+  .ext-side .mini-btn {
+    min-width: 0;
   }
 }

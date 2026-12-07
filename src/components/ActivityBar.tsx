@@ -20,6 +20,8 @@ const TOOLS: { id: ToolId; label: string; icon: IconName }[] = [
   { id: 'device', label: 'Gerät', icon: 'device' },
   { id: 'profiler', label: 'Profiler', icon: 'profiler' },
   { id: 'apk', label: 'APK', icon: 'apk' },
+  { id: 'extensions', label: 'Plugins', icon: 'puzzle' },
+  { id: 'connectors', label: 'Connect', icon: 'plug' },
 ];
 
 export function ActivityBar({ tool, bottomTab, bottomOpen, onTool, onBottom }: Props) {
@@ -71,6 +73,15 @@ export function ActivityBar({ tool, bottomTab, bottomOpen, onTool, onBottom }: P
       </div>
 
       <div className="activity-group bottom">
+        <button
+          type="button"
+          className={`activity-item${tool === 'assistant' ? ' active' : ''}`}
+          onClick={() => onTool('assistant')}
+          title="Assistent"
+        >
+          <Icon name="spark" size={20} />
+          <span className="activity-label">Assistent</span>
+        </button>
         {TOOLS.map((item) => (
           <button
             key={item.id}
