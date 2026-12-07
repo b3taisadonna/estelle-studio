@@ -1,0 +1,31 @@
+# Abhängigkeiten
+node_modules/
+
+# Build-Ausgaben
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Umgebung und Secrets
+.env
+.env.*
+!.env.example
+
+# Caches
+.vite/
+.cache/
+coverage/
+
+# Editor und Betriebssystem
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
