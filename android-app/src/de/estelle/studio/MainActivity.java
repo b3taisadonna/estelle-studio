@@ -2,10 +2,18 @@ package de.estelle.studio;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -14,11 +22,18 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
+import java.util.Date;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -29,13 +44,23 @@ import java.util.Map;
  * Anfragen an https://estelle.local/ selbst. Die Oberfläche läuft damit auf
  * einer echten HTTPS-Origin: localStorage funktioniert, und Anfragen an die
  * GitHub-API sind normale CORS-Anfragen.
+ *
+ * Fehlgeschlagene Anfragen und JavaScript-Fehler landen in Logcat (Tag
+ * „Estelle") und zusätzlich in einer sichtbaren Diagnose — erreichbar über den
+ * Knopf oben rechts, sobald etwas schiefgeht, ohne adb oder Entwicklerwerkzeuge.
  */
 public class MainActivity extends Activity {
 
     private static final String HOST = "estelle.local";
     private static final String BASE = "https://" + HOST + "/";
+    private static final String TAG = "Estelle";
+    private static final int MAX_ISSUES = 8;
+
+    private final Deque<String> issues = new ArrayDeque<>();
+    private final SimpleDateFormat clock = new SimpleDateFormat("HH:mm:ss", Locale.GERMANY);
 
     private WebView web;
+    private TextView badge;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -56,18 +81,26 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xFF17181A);
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         web.setWebViewClient(new ShellClient());
-        // Konsolenmeldungen der Oberfläche landen in Logcat unter dem Tag „Estelle“,
-        // damit sich Fehler in der Hülle ohne Entwicklerwerkzeuge nachvollziehen lassen.
         web.setWebChromeClient(
                 new WebChromeClient() {
                     @Override
                     public boolean onConsoleMessage(ConsoleMessage message) {
-                        Log.i("Estelle", message.messageLevel() + ": " + message.message());
+                        String text = message.messageLevel() + ": " + message.message();
+                        Log.i(TAG, text);
+                        if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                            recordIssue("JS " + text);
+                        }
                         return true;
                     }
                 });
 
-        setContentView(web);
+        FrameLayout root = new FrameLayout(this);
+        root.addView(
+                web, new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        addDiagnoseButton(root);
+        setContentView(root);
+
         if (state != null) {
             web.restoreState(state);
         } else {
@@ -90,6 +123,116 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* ---------- Diagnose ---------- */
+
+    private void addDiagnoseButton(FrameLayout root) {
+        badge = new TextView(this);
+        badge.setText("!");
+        badge.setTextColor(0xFFFFFFFF);
+        badge.setTextSize(15);
+        badge.setGravity(Gravity.CENTER);
+
+        GradientDrawable shape = new GradientDrawable();
+        shape.setShape(GradientDrawable.OVAL);
+        shape.setColor(0x991B1C1F);
+        shape.setStroke(dp(1), 0x66FFFFFF);
+        badge.setBackground(shape);
+
+        int size = dp(32);
+        FrameLayout.LayoutParams params =
+                new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.END);
+        params.topMargin = dp(10);
+        params.rightMargin = dp(10);
+        root.addView(badge, params);
+
+        badge.setVisibility(View.GONE);
+        // Keine Lambdas: android.jar als Bootclasspath enthält keinen
+        // java.lang.invoke.LambdaMetafactory, javac lehnt sie dort ab.
+        badge.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showDiagnostics();
+                    }
+                });
+        badge.setContentDescription("Diagnose anzeigen");
+    }
+
+    private void recordIssue(String text) {
+        issues.addFirst(clock.format(new Date()) + "  " + text);
+        while (issues.size() > MAX_ISSUES) issues.removeLast();
+        runOnUiThread(
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (badge != null) badge.setVisibility(View.VISIBLE);
+                    }
+                });
+    }
+
+    private void showDiagnostics() {
+        StringBuilder report = new StringBuilder();
+        report.append("Estelle Studio ").append(appVersion()).append('\n');
+        report.append("Android ").append(Build.VERSION.RELEASE)
+                .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
+        report.append("WebView ").append(webVersion()).append('\n');
+        report.append("Origin ").append(BASE).append("\n\n");
+
+        if (issues.isEmpty()) {
+            report.append("Keine Fehler aufgezeichnet.");
+        } else {
+            report.append("Letzte Meldungen:\n");
+            for (String issue : issues) report.append(issue).append('\n');
+        }
+
+        String text = report.toString();
+        double density = getResources().getDisplayMetrics().density;
+        TextView body = new TextView(this);
+        body.setText(text);
+        body.setTextIsSelectable(true);
+        body.setTextSize(12);
+        int pad = (int) (16 * density);
+        body.setPadding(pad, pad, pad, pad);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Diagnose")
+                .setView(body)
+                .setPositiveButton(
+                        "Kopieren",
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                ClipboardManager clipboard =
+                                        (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Estelle-Diagnose", text));
+                            }
+                        })
+                .setNegativeButton("Schließen", null)
+                .show();
+    }
+
+    private String appVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    private String webVersion() {
+        String ua = WebSettings.getDefaultUserAgent(this);
+        int start = ua.indexOf("Chrome/");
+        if (start < 0) return ua;
+        int end = ua.indexOf(' ', start);
+        return end > start ? ua.substring(start, end) : ua.substring(start);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    /* ---------- WebView ---------- */
+
     private final class ShellClient extends WebViewClient {
 
         @Override
@@ -102,14 +245,21 @@ public class MainActivity extends Activity {
         }
 
         @Override
-        public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
-            // Fehlgeschlagene API-Aufrufe der Oberfläche mit URL protokollieren.
-            Log.w("Estelle", "HTTP " + errorResponse.getStatusCode() + " " + request.getUrl());
+        public void onReceivedHttpError(
+                WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+            String text = "HTTP " + errorResponse.getStatusCode() + " " + request.getUrl();
+            Log.w(TAG, text);
+            // Ein fehlendes favicon.ico ist kein Fehler der App.
+            if (!String.valueOf(request.getUrl()).endsWith("favicon.ico")) recordIssue(text);
         }
 
         @Override
-        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-            Log.w("Estelle", "Netzwerkfehler " + error.getErrorCode() + " " + request.getUrl() + " — " + error.getDescription());
+        public void onReceivedError(
+                WebView view, WebResourceRequest request, WebResourceError error) {
+            String text = "Netzwerkfehler " + error.getErrorCode() + " " + request.getUrl()
+                    + " — " + error.getDescription();
+            Log.w(TAG, text);
+            recordIssue(text);
         }
 
         @Override

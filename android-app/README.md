@@ -32,6 +32,20 @@ Ressourcen mit `aapt2`, den Java-Code mit `javac`, erzeugt `classes.dex` mit
 `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`.
 Ergebnis: `android-app/build/estelle-studio-universal.apk`.
 
+## Fehler nachvollziehen
+
+Schlägt in der App etwas fehl (Import, Netzwerk, CORS), erscheint oben rechts
+ein Knopf **!**. Er öffnet eine kurze Diagnose mit App-Version, Android- und
+WebView-Version, der Origin und den letzten Meldungen samt URL und Statuscode —
+mit **Kopieren** landet der Text in der Zwischenablage. Damit braucht es weder
+Kabel noch `adb`, um einen Fehler zu melden.
+
+Dieselben Meldungen stehen im Logcat unter dem Tag `Estelle`:
+
+```bash
+adb logcat -s Estelle
+```
+
 ## Signatur
 
 Ohne eigenen Schlüssel erzeugt das Skript einen lokalen Schlüssel unter
